@@ -18,11 +18,11 @@ dialog{text-align:center;width:min(830px,94vw);padding:clamp(22px,5vw,64px) 15px
 #settings textarea{width:100%;height:min(32svh,240px);resize:vertical;font-weight:500;line-height:1.55}
 #settings small{display:block;margin:5px 0 8px}#settings .buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
 .tool{background:#fff8ea;border:1px solid #cfae92;border-radius:10px;padding:6px 10px}
-#gear{font-size:21px;line-height:1;padding:5px 7px}.album header{gap:6px}.album output{margin-left:auto;white-space:nowrap}
+#fullscreen,#gear{font-size:21px;line-height:1;padding:5px 7px}.album header{gap:6px;flex-wrap:wrap}.album output{margin-left:auto;white-space:nowrap}
 #problem{color:#8e2440}.piece{max-width:100%;overflow-wrap:anywhere}#card{max-height:92svh;overflow:auto}
 .slots{max-height:38svh;overflow:auto}.slot{min-width:0}
 </style>
-<main><div class="machine" id="machine"><div class="stock" id="stock" aria-label="Treats"></div></div><div class="side"><div class="intro"><h1><em>Sweet</em> Grammar Machine</h1><p id="hint">Choose a treat from the machine.</p></div><section class="album"><header><h2 id="albumTitle">My Treats</h2><output id="count" aria-live="polite"></output><button type="button" class="tool" id="gear" aria-haspopup="dialog">⚙</button></header><div class="slots" id="slots"></div><button hidden class="action" id="again">Play again</button></section></div></main>
+<main><div class="machine" id="machine"><div class="stock" id="stock" aria-label="Treats"></div></div><div class="side"><div class="intro"><h1><em>Sweet</em> Grammar Machine</h1><p id="hint">Choose a treat from the machine.</p></div><section class="album"><header><h2 id="albumTitle">My Treats</h2><output id="count" aria-live="polite"></output><button type="button" class="tool" id="fullscreen" hidden>⛶</button><button type="button" class="tool" id="gear" aria-haspopup="dialog">⚙</button></header><div class="slots" id="slots"></div><button hidden class="action" id="again">Play again</button></section></div></main>
 <dialog id="card" aria-labelledby="instruction" aria-describedby="pair"><h2 id="instruction">Make a question!</h2><div class="pair" id="pair"><span class="piece"></span><span class="piece"></span><b>?</b></div><button class="action" id="done">Done! ✓</button></dialog>
 <dialog id="settings" aria-labelledby="settingsTitle"><form id="preferences">
 <h2 id="settingsTitle"></h2>
@@ -41,8 +41,8 @@ machine.style.backgroundImage='url('+assets[0]+')';
 machine.style.setProperty('--machine-ratio','1086/1448');
 let deck,earned,selected=null;
 const texts={
- en:{settingsTitle:'Teacher settings',languageLabel:'Interface language',editorLabel:'Task cards',editorHelp:'One card per line. Separate the two parts with /.',defaults:'Use original cards',restartNote:'Saving changed cards starts a new round.',cancel:'Cancel',save:'Save',albumTitle:'My Treats',again:'Play again',instruction:'Make a question!',done:'Done! ✓',pick:'Choose a treat from the machine.',finish:'You collected all the treats!',invalid:'Enter two parts separated by / on each line.',duplicate:'Each card must be unique.',storage:'Settings apply for this session. Browser storage is unavailable.',items:names},
- ru:{settingsTitle:'Настройки учителя',languageLabel:'Язык интерфейса',editorLabel:'Карточки заданий',editorHelp:'Одна карточка на строку. Разделите две части знаком /.',defaults:'Вернуть исходные карточки',restartNote:'При сохранении изменённых карточек начнётся новый раунд.',cancel:'Отмена',save:'Сохранить',albumTitle:'Мои угощения',again:'Сыграть ещё',instruction:'Задай вопрос!',done:'Готово! ✓',pick:'Выбери угощение в автомате.',finish:'Все угощения собраны!',invalid:'Введите в каждой строке две части через знак /.',duplicate:'Карточки должны быть разными.',storage:'Настройки действуют до закрытия страницы. Хранилище браузера недоступно.',items:['Пончик','Кекс','Шоколад','Печенье','Вода','Апельсиновый сок','Газировка','Молочный коктейль']}
+ en:{expand:'Enter full screen',collapse:'Exit full screen',fullscreenError:'Your browser could not switch full screen mode.',settingsTitle:'Teacher settings',languageLabel:'Interface language',editorLabel:'Task cards',editorHelp:'One card per line. Separate the two parts with /.',defaults:'Use original cards',restartNote:'Saving changed cards starts a new round.',cancel:'Cancel',save:'Save',albumTitle:'My Treats',again:'Play again',instruction:'Make a question!',done:'Done! ✓',pick:'Choose a treat from the machine.',finish:'You collected all the treats!',invalid:'Enter two parts separated by / on each line.',duplicate:'Each card must be unique.',storage:'Settings apply for this session. Browser storage is unavailable.',items:names},
+ ru:{expand:'На весь экран',collapse:'Выйти из полноэкранного режима',fullscreenError:'Браузеру не удалось переключить полноэкранный режим.',settingsTitle:'Настройки учителя',languageLabel:'Язык интерфейса',editorLabel:'Карточки заданий',editorHelp:'Одна карточка на строку. Разделите две части знаком /.',defaults:'Вернуть исходные карточки',restartNote:'При сохранении изменённых карточек начнётся новый раунд.',cancel:'Отмена',save:'Сохранить',albumTitle:'Мои угощения',again:'Сыграть ещё',instruction:'Задай вопрос!',done:'Готово! ✓',pick:'Выбери угощение в автомате.',finish:'Все угощения собраны!',invalid:'Введите в каждой строке две части через знак /.',duplicate:'Карточки должны быть разными.',storage:'Настройки действуют до закрытия страницы. Хранилище браузера недоступно.',items:['Пончик','Кекс','Шоколад','Печенье','Вода','Апельсиновый сок','Газировка','Молочный коктейль']}
 };
 const key='sweet-grammar-teacher-v1',settings=byId('settings'),language=byId('language'),editor=byId('editor'),gear=byId('gear');
 let lang='en',cards=prompts;
@@ -51,7 +51,23 @@ try{
  if(saved && Object.hasOwn(texts,saved.lang))lang=saved.lang;
  if(Array.isArray(saved?.cards)&&saved.cards.length&&saved.cards.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(word=>typeof word==='string'&&word.trim())))cards=saved.cards;
 }catch{}
+const fullscreenButton=byId('fullscreen');
+function syncFullscreen(){
+ const active=Boolean(document.fullscreenElement);
+ fullscreenButton.hidden=!document.fullscreenEnabled;
+ fullscreenButton.title=active?texts[lang].collapse:texts[lang].expand;
+ fullscreenButton.setAttribute('aria-label',fullscreenButton.title);
+ fullscreenButton.textContent=active?'↙':'⛶';
+}
+fullscreenButton.onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+ }catch{window.alert(texts[lang].fullscreenError)}
+};
+document.addEventListener('fullscreenchange',syncFullscreen);
 function renderLanguage(){
+ syncFullscreen();
  const t=texts[lang];document.documentElement.lang=lang;
  for(const id of ['albumTitle','again','instruction','done'])byId(id).textContent=t[id];
  gear.title=t.settingsTitle;gear.setAttribute('aria-label',t.settingsTitle);
